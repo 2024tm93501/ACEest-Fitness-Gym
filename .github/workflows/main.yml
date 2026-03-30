@@ -1,0 +1,51 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  build-and-lint:
+    name: Build and Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run flake8 lint
+        run: flake8 app.py tests/
+
+  docker-build:
+    name: Docker Image Assembly
+    runs-on: ubuntu-latest
+    needs: build-and-lint
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build --target production -t aceest-fitness:${{ github.sha }} .
+
+      - name: Verify image exists
+        run: docker images aceest-fitness
+
+  test:
+    name: Automated Testing
+    runs-on: ubuntu-latest
+    needs: docker-build
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run pytest inside Docker container
+        run: docker build --target test -t aceest-fitness:test .
