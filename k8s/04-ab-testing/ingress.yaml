@@ -31,7 +31,7 @@ spec:
     - port: 80
       targetPort: 5000
 ---
-# Default Ingress → Variant A
+# Default Ingress → Variant A  (path /ab to avoid conflict with shadow ingress on /)
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -44,7 +44,7 @@ spec:
   rules:
     - http:
         paths:
-          - path: /
+          - path: /ab
             pathType: Prefix
             backend:
               service:
@@ -52,7 +52,7 @@ spec:
                 port:
                   number: 80
 ---
-# Canary Ingress → Variant B (header-based routing)
+# Canary Ingress → Variant B (header X-Variant: b routes to variant B)
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -67,7 +67,7 @@ spec:
   rules:
     - http:
         paths:
-          - path: /
+          - path: /ab
             pathType: Prefix
             backend:
               service:
