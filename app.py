@@ -20,6 +20,7 @@ APP_VERSION = "3.2.4"
 # Database helpers
 # ---------------------------------------------------------------------------
 
+
 def get_db():
     db_path = app.config.get("DB_PATH", DB_PATH)
     if "db" not in g:
@@ -244,7 +245,10 @@ def edit_client(client_id):
         if not result["valid"]:
             for err in result["errors"]:
                 flash(err, "danger")
-            return render_template("client_form.html", action="Edit", programs=programs, data=data, client_id=client_id), 400
+            return render_template(
+                "client_form.html", action="Edit",
+                programs=programs, data=data, client_id=client_id
+            ), 400
 
         try:
             calories = calculate_calories(float(data["weight"]), data["program"])
