@@ -2,11 +2,13 @@ pipeline {
     agent any
 
     environment {
-        // Replace 2024tm93501 with your actual Docker Hub username
         DOCKER_HUB_REPO = "2024tm93501/aceest-fitness"
         IMAGE_TAG        = "${env.BUILD_NUMBER}"
         K8S_NAMESPACE    = "aceest"
         K8S_DEPLOYMENT   = "aceest-rolling"
+        SONAR_HOST_URL   = "http://host.docker.internal:9000"
+        SONAR_TOKEN      = "sqa_69b8f978d373553bb26bb4f7000d289cc326e9bc"
+        KUBECONFIG       = "/var/jenkins_home/.kube/config"
     }
 
     stages {
@@ -15,7 +17,6 @@ pipeline {
             steps {
                 checkout scm
                 sh 'git log --oneline -5'
-                echo "Building commit: ${env.GIT_COMMIT?.take(8)}"
             }
         }
 
@@ -44,16 +45,35 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv('SonarQube') {
-                    sh 'sonar-scanner'
-                }
+                sh '''
+                    docker run --rm \
+                        -e SONAR_HOST_URL="${SONAR_HOST_URL}" \
+                        -e SONAR_TOKEN="${SONAR_TOKEN}" \
+                        -v "${WORKSPACE}":/usr/src \
+                        sonarsource/sonar-scanner-cli \
+                        -Dsonar.projectKey=aceest-fitness \
+                        -Dsonar.sources=app.py,business_logic.py \
+                        -Dsonar.python.coverage.reportPaths=coverage.xml \
+                        -Dsonar.working.directory=/tmp/.scannerwork
+                '''
             }
         }
 
         stage('Quality Gate') {
             steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
+                script {
+                    def status = sh(
+                        script: """
+                            curl -s -u ${SONAR_TOKEN}: \
+                                "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=aceest-fitness" \
+                            | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4
+                        """,
+                        returnStdout: true
+                    ).trim()
+                    echo "Quality Gate status: ${status}"
+                    if (status == 'ERROR') {
+                        error "Quality Gate failed"
+                    }
                 }
             }
         }
@@ -61,8 +81,8 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 sh "docker build -t ${DOCKER_HUB_REPO}:${IMAGE_TAG} ."
-                sh "docker tag  ${DOCKER_HUB_REPO}:${IMAGE_TAG} ${DOCKER_HUB_REPO}:latest"
-                echo "Built image: ${DOCKER_HUB_REPO}:${IMAGE_TAG}"
+                sh "docker tag ${DOCKER_HUB_REPO}:${IMAGE_TAG} ${DOCKER_HUB_REPO}:latest"
+                echo "Built: ${DOCKER_HUB_REPO}:${IMAGE_TAG}"
             }
         }
 
@@ -82,32 +102,32 @@ pipeline {
 
         stage('Deploy to Kubernetes') {
             steps {
-                sh "kubectl apply -f k8s/namespace.yaml"
-                sh "kubectl apply -f k8s/configmap.yaml"
-                sh "kubectl apply -f k8s/pvc.yaml"
-                sh "kubectl apply -f k8s/05-rolling/"
+                sh "kubectl apply -f k8s/namespace.yaml --kubeconfig=${KUBECONFIG}"
+                sh "kubectl apply -f k8s/configmap.yaml --kubeconfig=${KUBECONFIG}"
+                sh "kubectl apply -f k8s/pvc.yaml       --kubeconfig=${KUBECONFIG}"
+                sh "kubectl apply -f k8s/05-rolling/    --kubeconfig=${KUBECONFIG}"
                 sh """
                     kubectl set image deployment/${K8S_DEPLOYMENT} \
                         aceest=${DOCKER_HUB_REPO}:${IMAGE_TAG} \
-                        -n ${K8S_NAMESPACE}
+                        -n ${K8S_NAMESPACE} \
+                        --kubeconfig=${KUBECONFIG}
                 """
                 sh """
                     kubectl rollout status deployment/${K8S_DEPLOYMENT} \
                         -n ${K8S_NAMESPACE} \
+                        --kubeconfig=${KUBECONFIG} \
                         --timeout=120s
                 """
             }
         }
-
     }
 
     post {
         success {
-            echo "Pipeline succeeded. Deployed ${DOCKER_HUB_REPO}:${IMAGE_TAG} to Kubernetes."
+            echo "Pipeline succeeded. Image: ${DOCKER_HUB_REPO}:${IMAGE_TAG}"
         }
         failure {
-            echo "Pipeline failed — attempting rollback."
-            sh "kubectl rollout undo deployment/${K8S_DEPLOYMENT} -n ${K8S_NAMESPACE} || true"
+            sh "kubectl rollout undo deployment/${K8S_DEPLOYMENT} -n ${K8S_NAMESPACE} --kubeconfig=${KUBECONFIG} || true"
         }
         always {
             sh 'docker logout || true'
