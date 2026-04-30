@@ -22,14 +22,14 @@ pipeline {
 
         stage('Install Dependencies') {
             steps {
-                sh 'pip install -r requirements.txt'
+                sh 'pip3 install -r requirements.txt'
             }
         }
 
         stage('Test') {
             steps {
                 sh '''
-                    pytest tests/ -v \
+                    python3 -m pytest tests/ -v \
                         --cov=app \
                         --cov=business_logic \
                         --cov-report=xml:coverage.xml \
