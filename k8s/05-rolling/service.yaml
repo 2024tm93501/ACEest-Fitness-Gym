@@ -1,0 +1,19 @@
+# Rolling Update — Service (NodePort for Minikube access)
+# Access: minikube service aceest-svc -n aceest
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-svc
+  namespace: aceest
+  labels:
+    app: aceest
+spec:
+  selector:
+    app: aceest
+    strategy: rolling
+  ports:
+    - name: http
+      port: 80
+      targetPort: 5000
+      nodePort: 30500
+  type: NodePort

@@ -1,0 +1,19 @@
+# Blue-Green Service — change selector slot: blue → green to flip all traffic
+# Command: kubectl patch service aceest-bg-svc -n aceest \
+#   -p '{"spec":{"selector":{"slot":"green"}}}'
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-bg-svc
+  namespace: aceest
+  labels:
+    app: aceest
+spec:
+  selector:
+    app: aceest
+    slot: blue        # <-- CHANGE TO "green" TO SWITCH TRAFFIC
+  ports:
+    - name: http
+      port: 80
+      targetPort: 5000
+  type: NodePort

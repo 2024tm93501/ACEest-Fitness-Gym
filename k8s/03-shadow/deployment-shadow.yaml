@@ -1,0 +1,59 @@
+# Shadow Strategy — SHADOW deployment (receives mirrored traffic; responses discarded)
+# Requires NGINX Ingress with mirror annotation (see ingress.yaml).
+# Enable ingress on Minikube: minikube addons enable ingress
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aceest-shadow
+  namespace: aceest
+  labels:
+    app: aceest
+    tier: shadow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aceest
+      tier: shadow
+  template:
+    metadata:
+      labels:
+        app: aceest
+        tier: shadow
+        version: v2
+    spec:
+      containers:
+        - name: aceest
+          image: 2024tm93501/aceest-fitness:v2
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: aceest-config
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: aceest-sqlite-pvc
+---
+# Dedicated ClusterIP service for the shadow pod (only used by the ingress mirror)
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-shadow-svc
+  namespace: aceest
+spec:
+  selector:
+    app: aceest
+    tier: shadow
+  ports:
+    - port: 80
+      targetPort: 5000

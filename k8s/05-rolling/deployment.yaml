@@ -1,0 +1,57 @@
+# Rolling Update Strategy — used by the Jenkins Deploy stage
+# Update: kubectl set image deployment/aceest-rolling aceest=IMAGE:TAG -n aceest
+# Rollback: kubectl rollout undo deployment/aceest-rolling -n aceest
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aceest-rolling
+  namespace: aceest
+  labels:
+    app: aceest
+    strategy: rolling
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1          # Allow 1 extra pod above desired count during update
+      maxUnavailable: 0    # Never kill a pod until its replacement is ready (zero-downtime)
+  selector:
+    matchLabels:
+      app: aceest
+      strategy: rolling
+  template:
+    metadata:
+      labels:
+        app: aceest
+        strategy: rolling
+    spec:
+      containers:
+        - name: aceest
+          image: 2024tm93501/aceest-fitness:latest
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: aceest-config
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: aceest-sqlite-pvc

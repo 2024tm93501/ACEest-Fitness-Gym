@@ -1,0 +1,7 @@
+[run]
+source = app,business_logic
+omit =
+    tests/*
+    The code versions for DevOps Assignment/*
+    venv/*
+    .venv/*

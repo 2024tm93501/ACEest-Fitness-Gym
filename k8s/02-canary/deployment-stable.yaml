@@ -1,0 +1,44 @@
+# Canary Strategy — STABLE deployment (4 replicas = 80% of traffic)
+# Service selects app:aceest with no version label, so pods split by replica count.
+# Promote canary: scale canary to 5, then scale stable to 0.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aceest-stable
+  namespace: aceest
+  labels:
+    app: aceest
+    version: stable
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: aceest
+      version: stable
+  template:
+    metadata:
+      labels:
+        app: aceest
+        version: stable
+    spec:
+      containers:
+        - name: aceest
+          image: 2024tm93501/aceest-fitness:v1
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: aceest-config
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: aceest-sqlite-pvc

@@ -1,0 +1,49 @@
+# Shadow Strategy — PRODUCTION deployment (receives all real user traffic)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aceest-prod
+  namespace: aceest
+  labels:
+    app: aceest
+    tier: prod
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: aceest
+      tier: prod
+  template:
+    metadata:
+      labels:
+        app: aceest
+        tier: prod
+        version: v1
+    spec:
+      containers:
+        - name: aceest
+          image: 2024tm93501/aceest-fitness:v1
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: aceest-config
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: aceest-sqlite-pvc

@@ -1,0 +1,76 @@
+# A/B Testing — Ingress routing
+# Default traffic → Variant A
+# Requests with header "X-Variant: b" → Variant B
+# Requires: minikube addons enable ingress
+
+# Service for Variant A
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-svc-a
+  namespace: aceest
+spec:
+  selector:
+    app: aceest
+    variant: a
+  ports:
+    - port: 80
+      targetPort: 5000
+---
+# Service for Variant B
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-svc-b
+  namespace: aceest
+spec:
+  selector:
+    app: aceest
+    variant: b
+  ports:
+    - port: 80
+      targetPort: 5000
+---
+# Default Ingress → Variant A
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aceest-ab-ingress-a
+  namespace: aceest
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aceest-svc-a
+                port:
+                  number: 80
+---
+# Canary Ingress → Variant B (header-based routing)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aceest-ab-ingress-b
+  namespace: aceest
+  annotations:
+    nginx.ingress.kubernetes.io/canary: "true"
+    nginx.ingress.kubernetes.io/canary-by-header: "X-Variant"
+    nginx.ingress.kubernetes.io/canary-by-header-value: "b"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aceest-svc-b
+                port:
+                  number: 80

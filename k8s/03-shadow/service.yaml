@@ -1,0 +1,17 @@
+# Shadow Strategy — main service (only prod receives real user traffic)
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-prod-svc
+  namespace: aceest
+  labels:
+    app: aceest
+spec:
+  selector:
+    app: aceest
+    tier: prod    # Only matches production pods
+  ports:
+    - name: http
+      port: 80
+      targetPort: 5000
+  type: NodePort

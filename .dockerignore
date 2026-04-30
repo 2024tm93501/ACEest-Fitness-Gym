@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+tests/
+.git/
+.gitignore
+*.md
+The code versions for DevOps Assignment/
+Instructions.docx
+Introduction to DevOps*.docx
+venv/
+.venv/
+coverage.xml
+test-results.xml
