@@ -57,7 +57,8 @@ pipeline {
                         -v "${WORKSPACE}":/usr/src \
                         sonarsource/sonar-scanner-cli \
                         -Dsonar.projectKey=aceest-fitness \
-                        -Dsonar.sources=app.py,business_logic.py \
+                        -Dsonar.sources=. \
+                        -Dsonar.inclusions=app.py,business_logic.py \
                         -Dsonar.python.coverage.reportPaths=coverage.xml \
                         -Dsonar.working.directory=/tmp/.scannerwork
                 '''
