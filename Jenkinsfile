@@ -22,13 +22,18 @@ pipeline {
 
         stage('Install Dependencies') {
             steps {
-                sh 'pip3 install -r requirements.txt'
+                sh '''
+                    python3 -m venv venv
+                    . venv/bin/activate
+                    pip install -r requirements.txt
+                '''
             }
         }
 
         stage('Test') {
             steps {
                 sh '''
+                    . venv/bin/activate
                     python3 -m pytest tests/ -v \
                         --cov=app \
                         --cov=business_logic \
